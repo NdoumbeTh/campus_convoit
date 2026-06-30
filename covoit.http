@@ -1,0 +1,330 @@
+### ============================================================
+### Campus Covoit' — Fichier de tests REST
+### Utilisation : VS Code + extension "REST Client"
+### ============================================================
+
+@baseUrl = http://localhost:8080
+@contentType = application/json
+
+### ============================================================
+### 1. AUTHENTIFICATION
+### ============================================================
+
+### 1.1 Inscription d'un nouvel étudiant → 201
+POST {{baseUrl}}/auth/register
+Content-Type: {{contentType}}
+
+{
+  "username": "ndoumbe",
+  "password": "ndoumbe123",
+  "nom": "Thiombane",
+  "prenom": "Ndoumbe",
+  "email": "ndoumbe@covoit.sn"
+}
+
+---
+
+### 1.2 Connexion Awa (conductrice) → 200 + token JWT
+# Copiez le token reçu dans la variable @tokenAwa ci-dessous
+POST {{baseUrl}}/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "awa",
+  "password": "awa123"
+}
+
+---
+
+### 1.3 Connexion Cheikh (passager) → 200 + token JWT
+POST {{baseUrl}}/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "cheikh",
+  "password": "cheikh123"
+}
+
+---
+
+### 1.4 Connexion Modou → 200 + token JWT
+POST {{baseUrl}}/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "modou",
+  "password": "modou123"
+}
+
+---
+
+### 1.5 Connexion Admin → 200 + token JWT
+POST {{baseUrl}}/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+---
+
+### 1.6 Voir son profil → 200
+# Remplacez TOKEN_AWA par le token obtenu au 1.2
+@tokenAwa = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhd2EiLCJpYXQiOjE3ODI3NTkwMDYsImV4cCI6MTc4Mjg0NTQwNn0.3nVLY0mGRHqTcXCh1YbO4vzVYYCfrGtmcQPhlMctu4o
+GET {{baseUrl}}/auth/moi
+Authorization: Bearer {{tokenAwa}}
+
+---
+
+### 1.7 Mauvais mot de passe → 401
+POST {{baseUrl}}/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "awa",
+  "password": "mauvais"
+}
+
+---
+
+### ============================================================
+### 2. TRAJETS
+### ============================================================
+
+### 2.1 Lister tous les trajets (public) → 200
+GET {{baseUrl}}/api/trajets
+
+---
+
+### 2.2 Rechercher Dakar → Thiès (public) → 200
+GET {{baseUrl}}/api/trajets?depart=Dakar&arrivee=Thiès
+
+---
+
+### 2.3 Détail d'un trajet → 200
+GET {{baseUrl}}/api/trajets/1
+
+---
+
+### 2.4 Trajet inexistant → 404
+GET {{baseUrl}}/api/trajets/9999
+
+---
+
+### 2.5 Créer un trajet (Awa connectée) → 201
+POST {{baseUrl}}/api/trajets
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenAwa}}
+
+{
+  "villeDepart": "Dakar",
+  "villeArrivee": "Mbour",
+  "dateHeureDepart": "2026-07-15T09:00:00",
+  "placesTotal": 2,
+  "prixParPlace": 1000
+}
+
+---
+
+### 2.6 Créer un trajet sans être connecté → 401
+POST {{baseUrl}}/api/trajets
+Content-Type: {{contentType}}
+
+{
+  "villeDepart": "Dakar",
+  "villeArrivee": "Kaolack",
+  "dateHeureDepart": "2026-07-20T10:00:00",
+  "placesTotal": 3,
+  "prixParPlace": 2000
+}
+
+---
+
+### 2.7 Créer un trajet avec date passée → 400 (validation)
+POST {{baseUrl}}/api/trajets
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenAwa}}
+
+{
+  "villeDepart": "Dakar",
+  "villeArrivee": "Kaolack",
+  "dateHeureDepart": "2020-01-01T10:00:00",
+  "placesTotal": 3,
+  "prixParPlace": 2000
+}
+
+---
+
+### 2.8 Modifier son trajet (Awa) → 200
+@tokenCheikh = TOKEN_CHEIKH
+PUT {{baseUrl}}/api/trajets/1
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenAwa}}
+
+{
+  "villeDepart": "Dakar",
+  "villeArrivee": "Thiès",
+  "dateHeureDepart": "2026-07-10T08:30:00",
+  "placesTotal": 3,
+  "prixParPlace": 1800
+}
+
+---
+
+### 2.9 Modifier le trajet d'un autre → 403
+PUT {{baseUrl}}/api/trajets/1
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenCheikh}}
+
+{
+  "villeDepart": "Dakar",
+  "villeArrivee": "Thiès",
+  "dateHeureDepart": "2026-07-10T08:30:00",
+  "placesTotal": 3,
+  "prixParPlace": 9999
+}
+
+---
+
+### ============================================================
+### 3. RÉSERVATIONS
+### ============================================================
+
+### 3.1 Cheikh réserve 2 places sur le trajet 1 → 201
+POST {{baseUrl}}/api/trajets/1/reservations
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenCheikh}}
+
+{
+  "nbPlaces": 2
+}
+
+---
+
+### 3.2 Awa tente de réserver son propre trajet → 409
+POST {{baseUrl}}/api/trajets/1/reservations
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenAwa}}
+
+{
+  "nbPlaces": 1
+}
+
+---
+
+### 3.3 Cheikh tente de réserver à nouveau (déjà confirmé) → 409
+POST {{baseUrl}}/api/trajets/1/reservations
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenCheikh}}
+
+{
+  "nbPlaces": 1
+}
+
+---
+
+### 3.4 Modou réserve la dernière place → 201 (trajet passe COMPLET)
+@tokenModou = TOKEN_MODOU
+POST {{baseUrl}}/api/trajets/1/reservations
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenModou}}
+
+{
+  "nbPlaces": 1
+}
+
+---
+
+### 3.5 Nouvelle tentative sur trajet complet → 409
+POST {{baseUrl}}/api/trajets/1/reservations
+Content-Type: {{contentType}}
+Authorization: Bearer {{tokenAwa}}
+
+{
+  "nbPlaces": 1
+}
+
+---
+
+### 3.6 Vérifier que le trajet est bien COMPLET → 200
+GET {{baseUrl}}/api/trajets/1
+
+---
+
+### 3.7 Mes réservations (Cheikh) → 200
+GET {{baseUrl}}/api/mes-reservations
+Authorization: Bearer {{tokenCheikh}}
+
+---
+
+### 3.8 Awa voit les passagers de son trajet → 200
+GET {{baseUrl}}/api/trajets/1/reservations
+Authorization: Bearer {{tokenAwa}}
+
+---
+
+### 3.9 Cheikh voit les passagers d'un trajet qu'il ne conduit pas → 403
+GET {{baseUrl}}/api/trajets/1/reservations
+Authorization: Bearer {{tokenCheikh}}
+
+---
+
+### 3.10 Cheikh annule sa réservation → 204 (places restituées, trajet OUVERT)
+# Remplacez 1 par l'id de la réservation de Cheikh
+DELETE {{baseUrl}}/api/reservations/1
+Authorization: Bearer {{tokenCheikh}}
+
+---
+
+### 3.11 Vérifier que le trajet est repassé OUVERT → 200
+GET {{baseUrl}}/api/trajets/1
+
+---
+
+### 3.12 Annuler la réservation d'un autre → 403
+DELETE {{baseUrl}}/api/reservations/2
+Authorization: Bearer {{tokenCheikh}}
+
+---
+
+### ============================================================
+### 4. ANNULATION DE TRAJET
+### ============================================================
+
+### 4.1 Awa annule son trajet → 204 (toutes les réservations annulées)
+DELETE {{baseUrl}}/api/trajets/1
+Authorization: Bearer {{tokenAwa}}
+
+---
+
+### 4.2 Vérifier que le trajet est ANNULÉ → 200
+GET {{baseUrl}}/api/trajets/1
+
+---
+
+### ============================================================
+### 5. ADMINISTRATION
+### ============================================================
+
+### 5.1 Admin liste tous les utilisateurs → 200
+@tokenAdmin = TOKEN_ADMIN
+GET {{baseUrl}}/api/admin/utilisateurs
+Authorization: Bearer {{tokenAdmin}}
+
+---
+
+### 5.2 Non-admin tente d'accéder à /admin → 403
+GET {{baseUrl}}/api/admin/utilisateurs
+Authorization: Bearer {{tokenCheikh}}
+
+---
+
+### 5.3 Admin supprime un compte → 204
+DELETE {{baseUrl}}/api/admin/utilisateurs/4
+Authorization: Bearer {{tokenAdmin}}
+
+---
+
+### 5.4 Sans token → 401
+GET {{baseUrl}}/api/mes-reservations
